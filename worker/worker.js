@@ -238,6 +238,7 @@ export default {
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
     const path = new URL(request.url).pathname.replace(/\/+$/, "");
     if (path === "/session") return handleSession(request, env, c, ip);
+    if (path === "") return json({ error: "This page is out of date — press Ctrl+Shift+R to refresh it." }, 404, c.headers);
     if (path !== "/chat") return json({ error: "Not found" }, 404, c.headers);
 
     // /chat requires a valid session token.
