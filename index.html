@@ -1472,7 +1472,8 @@ function setThemeButtons() {
 
 // ---------- persistence ----------
 function loadSettings() {
-  $("apiKey").value = localStorage.getItem("cf_key") || "";
+  localStorage.removeItem("cf_key");   // legacy key slot (was a Groq key) — never send it anywhere
+  $("apiKey").value = getKey();
   state.level = localStorage.getItem("cf_level") || "novice";
   if (!LEVEL[state.level]) state.level = "novice";
   $("levelSel").value = state.level;
@@ -1490,7 +1491,11 @@ function loadSettings() {
   state.themeColor = normHex(localStorage.getItem("cf_theme_color") || DEFAULT_THEME_COLOR);
   applyAppearance(localStorage.getItem("cf_theme") || "system");
 }
-function getKey() { return (localStorage.getItem("cf_key") || "").trim(); }
+// Optional user-supplied Anthropic key. Only a value that looks like one is ever used or sent.
+function getKey() {
+  const k = (localStorage.getItem("cf_anthropic_key") || "").trim();
+  return k.startsWith("sk-ant-") ? k : "";
+}
 function workerUrl() { return (localStorage.getItem("cf_worker") || WORKER_URL || "").trim().replace(/\/$/, ""); }
 function hasAI() { return !!(getKey() || workerUrl()); }
 const NO_AI_MSG = "The built-in AI isn't connected yet — set WORKER_URL in index.html after deploying the proxy (see worker/README.md), or add your own Anthropic key in ⚙ Settings.";
@@ -2512,7 +2517,15 @@ function openSettings() { $("apiKey").value = getKey(); dlg.showModal(); }
 $("settingsBtn").addEventListener("click", openSettings);
 $("closeSettings").addEventListener("click", () => dlg.close());
 $("saveSettings").addEventListener("click", () => {
-  localStorage.setItem("cf_key", $("apiKey").value.trim());
+  const k = $("apiKey").value.trim();
+  if (k && !k.startsWith("sk-ant-")) {
+    $("apiKey").style.borderColor = "var(--con)";
+    $("apiKey").value = "";
+    $("apiKey").placeholder = "That isn't an Anthropic key (starts with sk-ant-)";
+    return;
+  }
+  $("apiKey").style.borderColor = "";
+  if (k) localStorage.setItem("cf_anthropic_key", k); else localStorage.removeItem("cf_anthropic_key");
   dlg.close();
 });
 
