@@ -1,0 +1,22 @@
+name = "crossfire-ai"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Comma-separated list of sites allowed to call this proxy.
+ALLOWED_ORIGINS = "https://neildipankar-ship-it.github.io, http://localhost:8000, http://127.0.0.1:8000"
+# Optional model overrides (default models are set in worker.js):
+# GROQ_MODEL = "llama-3.3-70b-versatile"   (overrides all routes)
+# GEMINI_MODEL = "gemini-flash-latest"
+# ANTHROPIC_MODEL / OPENAI_MODEL also work.
+
+# Cloudflare's built-in AI (free daily allowance, no key needed).
+[ai]
+binding = "AI"
+
+# Durable per-IP rate limit: 30 requests / 60s.
+[[unsafe.bindings]]
+name = "RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }

@@ -466,7 +466,7 @@ try {
     background: linear-gradient(180deg, var(--chrome-1), var(--chrome-2));
     border-bottom: 1px solid var(--border-soft);
     padding: 14px 18px; display: grid; gap: 12px 16px;
-    grid-template-columns: 1fr auto auto auto auto; align-items: end;
+    grid-template-columns: 1fr auto auto auto auto auto; align-items: end;
   }
   .field { display: flex; flex-direction: column; gap: 5px; }
   .field label {
@@ -680,35 +680,67 @@ try {
   }
   .penalties li b { color: var(--pen-strong); font-weight: 650; }
 
-  /* ---------- case panel ---------- */
-  .case-panel {
-    display: none; background: linear-gradient(180deg, var(--chrome-1), var(--chrome-2));
-    border-bottom: 1px solid var(--border-soft);
-    padding: 16px 18px; gap: 18px; grid-template-columns: 1fr 1fr;
+  /* ---------- cases drawer ---------- */
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 50;
+    width: min(600px, 100vw); display: none; flex-direction: column;
+    background: linear-gradient(180deg, var(--chrome-1), var(--chrome-2)) var(--bg);
+    background-color: var(--bg);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: -18px 0 50px rgba(0, 0, 0, .35);
   }
-  .case-panel.open { display: grid; animation: sheet .22s var(--ease) both; }
-  @keyframes sheet { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+  .drawer.open { display: flex; animation: slidein .22s var(--ease) both; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  .drawer-top { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 0; }
+  .drawer-top .section-head { flex: 1; margin-bottom: 10px; }
+  .tabs { display: flex; gap: 4px; padding: 0 18px; border-bottom: 1px solid var(--border-soft); }
+  .tab {
+    background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+    padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: var(--text); border-bottom-color: var(--accent); }
+  .tab .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 7px; vertical-align: middle; }
+  .tab.has .dot { display: inline-block; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 16px 18px 24px; }
+  .tabpane { display: none; }
+  .tabpane.on { display: block; }
   @media (max-width: 1040px) {
     .setup { grid-template-columns: 1fr 1fr; }
-    .case-panel.open { grid-template-columns: 1fr; }
     aside { width: 290px; }
   }
-  .case-panel textarea { width: 100%; resize: vertical; min-height: 132px; font-size: 13.5px; line-height: 1.55; }
+  .drawer textarea { width: 100%; resize: vertical; min-height: 340px; font-size: 13.5px; line-height: 1.55; }
   .hint { font-size: 11.5px; color: var(--faint); margin-top: 6px; line-height: 1.5; }
   .hint b { color: var(--muted); }
-  .field label.checkline {
-    display: flex; align-items: center; gap: 9px; cursor: pointer;
-    font-size: 13px; color: var(--text); text-transform: none; letter-spacing: .1px;
-    font-weight: 400;
+  .opp-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; }
+  .opp-bar .badge {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; font-weight: 700;
+    color: var(--accent2); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px;
   }
-  .checkline input { width: 15px; height: 15px; accent-color: var(--accent); box-shadow: none; }
-  .aicase-box {
-    background: var(--field); border: 1px solid var(--border); border-radius: var(--r-sm);
-    padding: 11px 13px; font-size: 13px; min-height: 132px; max-height: 260px; overflow-y: auto;
-    white-space: pre-wrap; color: var(--text); line-height: 1.55;
-    box-shadow: var(--field-inset);
+  .opp-bar label.checkline {
+    display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13px; color: var(--text);
   }
-  .aicase-box.placeholder { color: var(--faint); font-style: italic; }
+  .opp-bar label.checkline input { width: 15px; height: 15px; accent-color: var(--accent); box-shadow: none; }
+  .case-empty { color: var(--faint); font-style: italic; font-size: 13.5px; line-height: 1.6; padding: 22px 4px; }
+
+  /* a rendered case: framework + one block per contention/argument */
+  .case-view .cs-fw {
+    font-size: 13.5px; line-height: 1.55; padding: 10px 13px; margin-bottom: 12px;
+    border: 1px dashed var(--border-strong); border-radius: var(--r-sm); color: var(--text);
+  }
+  .case-view .cs-fw b, .case-view .cs-part b {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--faint); font-weight: 700;
+  }
+  .case-view .cs-sec {
+    background: linear-gradient(165deg, var(--card-1), var(--card-2));
+    border: 1px solid var(--border); border-left: 3px solid var(--accent2);
+    border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 11px;
+  }
+  .case-view .cs-sec h4 { margin: 0 0 8px; font-family: var(--serif); font-size: 16.5px; font-weight: 600; line-height: 1.3; }
+  .case-view .cs-sec h4 span { color: var(--accent2); margin-right: 7px; }
+  .case-view .cs-part { font-size: 13.5px; line-height: 1.55; margin-top: 7px; }
+  .case-view .cs-part b { display: block; margin-bottom: 1px; }
+  .case-view .cs-part.ev { font-style: italic; color: var(--muted); }
 
   /* ---------- case + feedback cards ---------- */
   .card {
@@ -746,9 +778,7 @@ try {
     border-left: 2px solid var(--border-strong); padding: 3px 0 3px 12px; margin: 0 0 7px;
     font-size: 13px; color: var(--muted); font-style: italic; line-height: 1.5;
   }
-  .card .contention { margin-bottom: 10px; font-size: 13.5px; line-height: 1.55; }
-  .card .contention b { color: var(--text); }
-  .card .contention span { color: var(--faint); }
+  .card .case-view { margin-top: 4px; }
 
   /* ---------- timer & misc ---------- */
   .timer {
@@ -839,7 +869,7 @@ try {
     <button class="mode-btn active" data-mode="crossfire">Crossfire</button>
     <button class="mode-btn" data-mode="grand">Grand Cross</button>
   </div>
-  <button class="icon-btn" id="settingsBtn" title="API key &amp; model" aria-label="Settings">⚙</button>
+  <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings">⚙</button>
 </header>
 
 <div class="setup">
@@ -875,6 +905,17 @@ try {
     </select>
   </div>
   <div class="field">
+    <label>Opponent</label>
+    <div class="row" style="gap:6px;flex-wrap:nowrap">
+      <select id="levelSel">
+        <option value="novice">🌱 Novice</option>
+        <option value="jv">⚔️ JV</option>
+        <option value="varsity">🏛️ Varsity</option>
+      </select>
+      <button class="btn ghost" id="levelNoteBtn" title="Tell the opponent how you want it to debate" style="white-space:nowrap">✎ Customize<span id="levelNoteDot" style="display:none"> •</span></button>
+    </div>
+  </div>
+  <div class="field">
     <label>&nbsp;</label>
     <div class="row" style="gap:8px">
       <button class="btn ghost" id="caseBtn">📋 Cases</button>
@@ -884,10 +925,22 @@ try {
   </div>
 </div>
 
-<div class="case-panel" id="casePanel">
-  <div class="field">
-    <label>Your case <span style="text-transform:none;letter-spacing:0">— paste contentions, warrants, evidence, framework</span></label>
-    <textarea id="caseText" placeholder="C1: Economic harm — Single-use plastic bans raise packaging costs…
+<aside class="drawer" id="casePanel" aria-label="Cases">
+  <div class="drawer-top">
+    <div class="section-head">
+      <div class="eyebrow">Both sides of the flow</div>
+      <h2>Cases</h2>
+      <svg class="swash" aria-hidden="true"><use href="#swash" /></svg>
+    </div>
+    <button class="icon-btn" id="closeCases" aria-label="Close cases">✕</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab on" id="tabYou" data-tab="you" role="tab">Your case</button>
+    <button class="tab" id="tabOpp" data-tab="opp" role="tab">Opponent's case<i class="dot"></i></button>
+  </div>
+  <div class="drawer-body">
+    <div class="tabpane on" id="paneYou">
+      <textarea id="caseText" placeholder="C1: Economic harm — Single-use plastic bans raise packaging costs…
   Warrant: …
   Impact: …
   Evidence: Smith 2023 (NBER) finds…
@@ -895,18 +948,20 @@ try {
 C2: …
 
 Framework: cost-benefit analysis."></textarea>
-    <div class="hint">The opponent reads this and questions <b>your actual contentions</b> — your weakest warrant, your least-supported card, contradictions between C1 and C2. Saved in this browser.</div>
-  </div>
-  <div class="field">
-    <label>Opponent's case</label>
-    <label class="checkline" style="margin-bottom:8px">
-      <input type="checkbox" id="aiCaseOn" checked />
-      <span>AI writes its own case — then you can cross-examine it</span>
-    </label>
-    <div class="aicase-box placeholder" id="aiCaseBox">Generated when you start a round. The AI defends this case consistently, so it's worth reading before you question it.</div>
-    <div class="row" style="margin-top:8px">
-      <button class="btn ghost" id="regenCase" style="padding:6px 12px;font-size:13px" disabled>↻ Regenerate</button>
-      <div class="field" style="flex:1;min-width:170px">
+      <div class="hint">Paste contentions, warrants, evidence, framework. The opponent questions <b>your actual contentions</b>, and the AI's own case copies <b>your format and structure</b> with different arguments. Saved in this browser.</div>
+    </div>
+    <div class="tabpane" id="paneOpp">
+      <div class="opp-bar">
+        <span class="badge" id="oppBadge">Novice</span>
+        <label class="checkline">
+          <input type="checkbox" id="aiCaseOn" checked />
+          <span>AI writes its own case</span>
+        </label>
+        <button class="btn ghost" id="regenCase" style="padding:6px 12px;font-size:13px" disabled>↻ Regenerate</button>
+      </div>
+      <div class="case-view" id="aiCaseBox"></div>
+      <div class="hint">Evidence cites are invented for practice — don't quote them outside the simulator.</div>
+      <div class="field" style="margin-top:18px">
         <label>Who asks questions</label>
         <div class="seg" id="dirSeg">
           <button class="fmt on" data-dir="ai">AI asks</button>
@@ -916,7 +971,7 @@ Framework: cost-benefit analysis."></textarea>
       </div>
     </div>
   </div>
-</div>
+</aside>
 
 <main>
   <div class="stage">
@@ -926,13 +981,13 @@ Framework: cost-benefit analysis."></textarea>
         <h2 id="stageTitle">Crossfire</h2>
         <svg class="swash" aria-hidden="true"><use href="#swash" /></svg>
       </div>
+      <button class="btn ghost" id="viewCaseBtn" style="display:none;margin-top:10px;padding:6px 12px;font-size:13px">📄 View opponent's case</button>
     </div>
     <div class="transcript" id="transcript">
       <div class="empty" id="emptyState">
         Enter a topic, pick your side and format, then <b>Start round</b>.<br />
-        Open <b>📋 Cases</b> first to paste your own case — the opponent will question <i>your actual contentions</i> — and to let the AI write a case you can cross-examine.<br />
-        When time runs out (or you hit <b>⏹ End</b>), the judge writes full post-round feedback.<br /><br />
-        Need a key? Click <b>⚙</b> in the top right to add your <b>free Groq key</b> (no credit card — get one at console.groq.com/keys).
+        Choose an <b>Opponent</b> level (Novice → Varsity) and open <b>📋 Cases</b> to paste your own case — the opponent writes a similarly formatted one and questions <i>your actual contentions</i>.<br />
+        When time runs out (or you hit <b>⏹ End</b>), the judge writes full post-round feedback.
       </div>
     </div>
     <div class="composer">
@@ -1012,6 +1067,28 @@ Framework: cost-benefit analysis."></textarea>
   </aside>
 </main>
 
+<!-- Opponent customize dialog -->
+<dialog id="levelDlg" class="dlg">
+  <div class="dlg-top">
+    <div class="section-head">
+      <div class="eyebrow" id="levelDlgEyebrow">Opponent</div>
+      <h2>Customize opponent</h2>
+      <svg class="swash" aria-hidden="true"><use href="#swash" /></svg>
+    </div>
+    <button class="icon-btn" id="closeLevel" aria-label="Close">✕</button>
+  </div>
+  <div class="set-card">
+    <b id="levelDlgName">Varsity</b>
+    <small id="levelDlgDefault"></small>
+    <textarea id="levelNote" style="width:100%;min-height:110px;font-size:13.5px;line-height:1.5" placeholder="e.g. No kritiks — stick to policy-style disads. / Run a theory shell. / Be nicer, ask simpler questions."></textarea>
+    <small style="margin:7px 0 0">Your instructions override the defaults. Saved separately for each level.</small>
+  </div>
+  <div class="row" style="justify-content:space-between">
+    <button class="btn ghost" id="levelReset">Reset to default</button>
+    <button class="btn" id="levelSave">Save</button>
+  </div>
+</dialog>
+
 <!-- Settings dialog -->
 <dialog id="settingsDlg" class="dlg">
   <div class="dlg-top">
@@ -1026,18 +1103,13 @@ Framework: cost-benefit analysis."></textarea>
   <div class="set-group">
     <div class="eyebrow">Opponent engine</div>
     <div class="set-card">
-      <b>Groq API key</b>
-      <small>Free, no credit card — get one at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. Stored only in this browser; calls go straight from here to Groq.</small>
-      <input id="apiKey" type="password" placeholder="gsk_..." style="width:100%" />
+      <b>AI is built in</b>
+      <small>Nothing to set up — cases, opponents and judging run through the app's own free AI.</small>
     </div>
     <div class="set-card">
-      <b>Model</b>
-      <small>All free on Groq.</small>
-      <select id="model" style="width:100%">
-        <option value="llama-3.3-70b-versatile">Llama 3.3 70B — best free opponent</option>
-        <option value="openai/gpt-oss-120b">GPT-OSS 120B — strong reasoning</option>
-        <option value="llama-3.1-8b-instant">Llama 3.1 8B — fastest</option>
-      </select>
+      <b>Use my own Anthropic key <span style="font-weight:400;color:var(--faint)">(optional)</span></b>
+      <small>Only if the built-in AI is down or rate-limited. Stored in this browser; calls go straight to Anthropic.</small>
+      <input id="apiKey" type="password" placeholder="sk-ant-..." style="width:100%" />
     </div>
   </div>
 
@@ -1050,7 +1122,10 @@ Framework: cost-benefit analysis."></textarea>
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const API_URL = "https://api.groq.com/openai/v1/chat/completions";
+// Built-in AI: the app calls this proxy (see worker/README.md), which holds the
+// Anthropic + OpenAI keys. No key ever lives in this file.
+// After deploying the Worker, paste its URL here (or set localStorage cf_worker).
+const WORKER_URL = "https://crossfire-ai.neil-debate.workers.dev";
 
 // ---------- state ----------
 const state = {
@@ -1059,9 +1134,10 @@ const state = {
   side: "Pro",
   topic: "",
   userCase: "",       // the human's case, pasted before the round
-  aiCase: null,       // {framework, contentions:[{title,warrant,impact,evidence}]}
+  aiCase: null,       // {framework, sections:[{label, title, parts:[{name,text}]}]}
   dir: "ai",          // who asks: "ai" | "you" | "both"
   judge: "lay",       // judge persona: "lay" | "hs" | "pro"
+  level: "novice",    // opponent level: "novice" | "jv" | "varsity"
   appearance: "system", // theme: "light" | "dark" | "system" | "custom"
   themeColor: "#e2a54c", // seed colour for the "custom" theme
   running: false,
@@ -1144,6 +1220,30 @@ You do NOT penalize technical vocabulary or speed at all — you penalize imprec
     severity: `Be demanding — this is a national-circuit standard. An average answer is a 55. Reserve 90+ for an answer that would genuinely move a ballot.`,
     oppNote: `go technical — demand internal links, hunt for concessions you can extend into the next speech, and use precise terminology`,
     fbPersona: `You are a professional circuit judge giving a dense, technical oral RFD. Be blunt and specific, assume full fluency, and evaluate crossfire strategically: which concessions were available, which were extracted, and what should have been done with them.`,
+  },
+};
+
+// Opponent levels. The level decides how sophisticated the AI's case and
+// questioning are; an experienced judge lifts JV toward circuit style too.
+// Varsity ignores judge-adaptation: it argues like the national circuit.
+const LEVEL = {
+  novice: {
+    name: "Novice", route: "fast",
+    desc: "A friendly first-year: 2 simple contentions in plain words, easy one-idea questions, and a few gaps you can exploit.",
+    play: "OPPONENT LEVEL: NOVICE. You are a friendly, newer debater. Use plain everyday words, ask simple direct questions (one idea each), never use debate jargon, and occasionally miss the sharpest follow-up. Do NOT run kritiks, theory, or technical arguments.",
+    adapt: "keep your own language plain and your questions intuitive",
+  },
+  jv: {
+    name: "JV", route: "fast",
+    desc: "A solid junior-varsity debater: 2–3 warranted contentions with evidence, link and weighing questions. An experienced judge nudges it toward circuit style (uniqueness, turns, a framework argument).",
+    play: "OPPONENT LEVEL: JV. You are a solid, well-prepared junior-varsity debater. Press on whether the link actually holds, ask for the evidence behind a claim, and bring up weighing (magnitude, probability, timeframe). Use standard debate vocabulary lightly.",
+    playExp: " The judge is experienced, so you may also raise a uniqueness challenge, a turn, or one framework/philosophical argument — but stay tractable.",
+  },
+  varsity: {
+    name: "Varsity", route: "strong",
+    desc: "A national-circuit varsity debater, OpenCaseList style: uniqueness / link / internal link / impact structure, kritiks, disads, counterplans, theory and framework fights. Use the box below to dial it back (e.g. \"no kritiks\").",
+    play: "OPPONENT LEVEL: VARSITY (national circuit). Debate like a top-flight circuit varsity debater: demand uniqueness, internal links and impact calculus; challenge the framework/weighing mechanism; run kritik-style critiques (assumptions, ontology, securitization, capitalism, anthropocentrism — whatever fits the topic) with a link, impact and alternative; use disad / counterplan / theory logic where the format allows; reference cards by author and year; extract concessions you can extend. Assume full fluency and do NOT dumb anything down for the judge.",
+    adapt: "go technical — demand internal links, hunt for concessions you can extend, and use precise terminology",
   },
 };
 
@@ -1373,7 +1473,10 @@ function setThemeButtons() {
 // ---------- persistence ----------
 function loadSettings() {
   $("apiKey").value = localStorage.getItem("cf_key") || "";
-  $("model").value = localStorage.getItem("cf_model") || "llama-3.3-70b-versatile";
+  state.level = localStorage.getItem("cf_level") || "novice";
+  if (!LEVEL[state.level]) state.level = "novice";
+  $("levelSel").value = state.level;
+  updateLevelUI();
   state.topic = localStorage.getItem("cf_topic") || "";
   $("topic").value = state.topic;
   state.userCase = localStorage.getItem("cf_case") || "";
@@ -1388,32 +1491,57 @@ function loadSettings() {
   applyAppearance(localStorage.getItem("cf_theme") || "system");
 }
 function getKey() { return (localStorage.getItem("cf_key") || "").trim(); }
-function getModel() { return localStorage.getItem("cf_model") || "llama-3.3-70b-versatile"; }
+function workerUrl() { return (localStorage.getItem("cf_worker") || WORKER_URL || "").trim().replace(/\/$/, ""); }
+function hasAI() { return !!(getKey() || workerUrl()); }
+const NO_AI_MSG = "The built-in AI isn't connected yet — set WORKER_URL in index.html after deploying the proxy (see worker/README.md), or add your own Anthropic key in ⚙ Settings.";
 
-// ---------- API (Groq, OpenAI-compatible) ----------
-async function callClaude({ system, messages, max_tokens = 400, json = false, temperature = 0.7 }) {
-  const key = getKey();
-  if (!key) throw new Error("No API key set. Open ⚙ Settings and add your free Groq key.");
-  const model = getModel();
-  const msgs = system ? [{ role: "system", content: system }, ...messages] : messages;
-  const body = { model, messages: msgs, max_tokens, temperature };
-  if (json) body.response_format = { type: "json_object" };
+// ---------- API ----------
+// route: "strong" (cases, Varsity opponent, feedback) · "fast" (Novice/JV, Grand
+// Cross) · "util" (scoring, topics). The Worker maps each route to a model.
+const CLAUDE_DIRECT = { strong: "claude-sonnet-5-5", fast: "claude-haiku-5-5", util: "claude-haiku-5-5" };
 
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "authorization": "Bearer " + key,
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    let detail = res.status + " " + res.statusText;
-    try { const j = await res.json(); if (j.error?.message) detail = j.error.message; } catch {}
-    throw new Error(detail);
+async function callClaude({ system, messages, max_tokens = 400, json = false, temperature = 0.7, route = "util" }) {
+  let res;
+  try {
+    if (getKey()) {   // user's own key: straight to Anthropic
+      res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": getKey(),
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        body: JSON.stringify({
+          model: CLAUDE_DIRECT[route] || CLAUDE_DIRECT.util, max_tokens, temperature: Math.min(1, temperature), messages,
+          system: (system || "") + (json ? "\n\nRespond with ONLY a single valid JSON object. No prose, no code fences." : ""),
+        }),
+      });
+    } else if (workerUrl()) {
+      res = await fetch(workerUrl(), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ route, system, messages, max_tokens, temperature, json }),
+      });
+    } else {
+      throw new Error(NO_AI_MSG);
+    }
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error("Couldn't reach the AI service — check your connection and try again.");
+    throw e;
   }
-  const data = await res.json();
-  return (data.choices?.[0]?.message?.content || "").trim();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error?.message || (typeof data.error === "string" ? data.error : "") || (res.status + " " + res.statusText));
+  const text = getKey() ? (data.content || []).filter(b => b.type === "text").map(b => b.text).join("") : data.text;
+  return (text || "").trim();
+}
+
+// Models sometimes wrap JSON in prose or code fences; pull out the object.
+function parseJSON(raw) {
+  try { return parseJSON(raw); } catch {}
+  const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+  if (a >= 0 && b > a) return JSON.parse(raw.slice(a, b + 1));
+  throw new Error("The AI returned something unreadable — please try again.");
 }
 
 // ---------- random topic ----------
@@ -1538,7 +1666,7 @@ async function randomizeTopic() {
   topicNote("");
   try {
     let topic = "", failure = "";
-    if (getKey()) {
+    if (hasAI()) {
       try { topic = await generateTopic(); }
       catch (e) { failure = e.message; }
     }
@@ -1546,7 +1674,7 @@ async function randomizeTopic() {
       topic = pickFallbackTopic(state.fmt);
       // Say why they got a canned topic instead of silently swapping it in.
       topicNote(failure ? `⚠ ${failure} — used a built-in topic instead.`
-                        : "Used a built-in topic. Add a Groq key in ⚙ Settings for AI-written ones.");
+                        : "Used a built-in topic (the AI isn't connected yet).");
     }
     setTopic(topic);
     rememberTopic(topic);
@@ -1582,10 +1710,42 @@ function opponentSide() { return state.side === "Pro" ? "Con" : "Pro"; }
 function aiCaseText() {
   const c = state.aiCase;
   if (!c) return "";
-  const lines = (c.contentions || []).map((x, i) =>
-    `C${i + 1}: ${x.title}\n  Warrant: ${x.warrant}\n  Impact: ${x.impact}` +
-    (x.evidence ? `\n  Evidence: ${x.evidence}` : ""));
-  return (c.framework ? `Framework: ${c.framework}\n\n` : "") + lines.join("\n\n");
+  const secs = (c.sections || []).map(s =>
+    `${s.label}: ${s.title}` + (s.parts || []).map(p => `\n  ${p.name}: ${p.text}`).join(""));
+  return (c.framework ? `Framework: ${c.framework}\n\n` : "") + secs.join("\n\n");
+}
+
+// ----- opponent level helpers -----
+function getLevelNote(l = state.level) { return (localStorage.getItem("cf_levelnote_" + l) || "").trim(); }
+function expJudge() { return state.judge === "hs" || state.judge === "pro"; }
+// "novice" | "jv" | "jvx" (JV before an experienced judge) | "varsity"
+function styleKey() { return state.level === "jv" && expJudge() ? "jvx" : state.level; }
+function oppRoute() { return LEVEL[state.level].route; }
+function customBlock() {
+  const n = getLevelNote();
+  return n ? `\n\nTHE USER'S OWN INSTRUCTIONS FOR THIS OPPONENT (highest priority — they override any default style above):\n"""${n}"""` : "";
+}
+// What the opponent says/does in questioning, by level.
+function levelPlay() {
+  const L = LEVEL[state.level];
+  return "\n- " + L.play + (styleKey() === "jvx" ? L.playExp : "") + customBlock();
+}
+// How the opponent adapts (or doesn't) to the judge.
+function judgeAdapt() {
+  return LEVEL[state.level].adapt || JUDGE[state.judge].oppNote;
+}
+
+function caseGuide() {
+  const k = styleKey(), f = state.fmt, aff = opponentSide() === "Pro";
+  if (k === "novice") return `LEVEL: NOVICE. Write a simple, clear case: 2 sections (label them C1, C2). Each section's parts, in order: "Claim", "Warrant" (the plain-language reason it's true), "Impact" (why it matters), "Evidence" (one short author/year cite). Plain words, no jargon, no kritiks or theory. Put a one-sentence "weigh by…" standard in framework.`;
+  if (k === "jv") return `LEVEL: JV. Write 2–3 sections (C1, C2, C3). Parts in order: "Claim", "Warrant", "Link", "Impact", "Evidence". Put a clear weighing standard in framework and include one explicit weighing line (magnitude, probability or timeframe) inside an Impact.`;
+  if (k === "jvx") return `LEVEL: JV, in front of an experienced judge. Write 2–3 sections (C1, C2, C3). Parts in order: "Uniqueness", "Link", "Impact", "Evidence". Put a weighing mechanism in framework, and make one section a circuit-style argument (a turn, a framework/weighing argument, or a short kritik-style or philosophical contention). Keep it tractable.`;
+  const base = "LEVEL: VARSITY — national-circuit style, modeled on the cases posted on OpenCaseList. Dense, technical, tagline-style section titles, and an author-year-credentials cite in every Evidence part. ";
+  if (f === "ld") return base + `Lincoln-Douglas: put the Value and Criterion in framework (justified with a named philosopher or theorist — e.g. Kant, Rawls, Levinas, Foucault, Mill). Then 2–3 sections. A contention has parts "Claim", "Warrant", "Link to criterion", "Impact", "Evidence". If the topic suits it, make one section a KRITIK (parts "Link", "Impact", "Alternative", "Role of the ballot") or a philosophical framework/skepticism argument. Philosophically dense.`;
+  if (f === "policy") return base + (aff
+    ? `Policy, affirmative: put the Plan text in framework. Sections: 2–3 advantages (parts "Uniqueness", "Link", "Internal link", "Impact", "Evidence") plus one "Solvency" section.`
+    : `Policy, negative: put your overall strategy in one sentence in framework. Sections are off-case positions — a Disadvantage (parts "Uniqueness", "Link", "Internal link", "Impact", "Evidence"), a Counterplan ("Text", "Net benefit", "Competition", "Solvency", "Evidence"), a Kritik ("Link", "Impact", "Alternative", "Role of the ballot", "Evidence"), and optionally Topicality ("Interpretation", "Violation", "Standards", "Voters").`);
+  return base + `Public Forum: put a named weighing mechanism in framework (e.g. util via magnitude/probability, or structural violence). Then 2–3 contention sections with parts in this order: "Uniqueness" (the status-quo baseline), "Link", "Internal link", "Impact" (state magnitude, timeframe, probability and who is affected), "Evidence" (an author-year-credentials-outlet card with its warrant paraphrased). Where the topic suits it, make one section a KRITIK ("Link", "Impact", "Alternative", "Role of the ballot") or a theory/framework argument.`;
 }
 
 // The shared case briefing injected into every in-character prompt.
@@ -1616,30 +1776,68 @@ function directionRules() {
 - When the user answers, react in a few words ("That doesn't follow —", "Sure, but…"), then fire the next question or press the weak point.`;
 }
 
-function renderAiCase() {
+// ----- rendering a case (drawer + transcript card) -----
+function renderCaseInto(el, c) {
+  el.textContent = "";
+  if (c.framework) {
+    const fw = document.createElement("div"); fw.className = "cs-fw";
+    const b = document.createElement("b"); b.textContent = "Framework";
+    fw.appendChild(b); fw.appendChild(document.createElement("br"));
+    fw.appendChild(document.createTextNode(c.framework));
+    el.appendChild(fw);
+  }
+  (c.sections || []).forEach(s => {
+    const sec = document.createElement("div"); sec.className = "cs-sec";
+    const h = document.createElement("h4");
+    const lab = document.createElement("span"); lab.textContent = s.label || "";
+    h.appendChild(lab); h.appendChild(document.createTextNode(s.title || ""));
+    sec.appendChild(h);
+    (s.parts || []).forEach(p => {
+      const d = document.createElement("div");
+      d.className = "cs-part" + (/^evidence$/i.test(p.name) ? " ev" : "");
+      const b = document.createElement("b"); b.textContent = p.name;
+      d.appendChild(b); d.appendChild(document.createTextNode(p.text || ""));
+      sec.appendChild(d);
+    });
+    el.appendChild(sec);
+  });
+}
+
+function setOppStatus(msg) {
   const box = $("aiCaseBox");
+  box.textContent = "";
+  const d = document.createElement("div"); d.className = "case-empty"; d.textContent = msg;
+  box.appendChild(d);
+}
+
+function renderAiCase() {
+  $("tabOpp").classList.toggle("has", !!state.aiCase);
+  $("viewCaseBtn").style.display = state.aiCase ? "" : "none";
   if (!state.aiCase) {
-    box.className = "aicase-box placeholder";
-    box.textContent = "Generated when you start a round. The AI defends this case consistently, so it's worth reading before you question it.";
+    setOppStatus($("aiCaseOn").checked
+      ? "Generated when you start a round. The opponent defends this case, so read it here first — you can reopen it any time during the round."
+      : "The AI case is turned off — the opponent will just question you.");
     return;
   }
-  box.className = "aicase-box";
-  box.textContent = aiCaseText();
+  renderCaseInto($("aiCaseBox"), state.aiCase);
 }
 
 async function buildAiCase() {
-  const f = FMT[state.fmt];
+  const f = FMT[state.fmt], L = LEVEL[state.level];
+  const mirror = state.userCase.trim()
+    ? `\n\nTHE OPPOSING TEAM'S CASE (written by the user) is below. MIRROR ITS FORMAT: reuse the same kinds of section labels and part names in the same order, the same number of sections, the same approximate length per part and the same tone. If it differs from the level guide above, its format wins. But every argument, example and piece of evidence must be entirely DIFFERENT — you argue the other side, never reuse their points. Where natural, clash directly with their contentions.\n"""${state.userCase.trim()}"""`
+    : "";
   const raw = await callClaude({
-    system: `You are a strong ${f.name} debater writing your own case for the ${opponentSide()} side of: "${state.topic}".
-Write a real, defensible case — the kind you would actually read in round: 2–3 contentions, each with a clear warrant (the causal story) and a terminal impact. Add plausible, specific-sounding evidence attribution (author + year + outlet) for each contention. Keep every field to one or two sentences.
-${state.userCase.trim() ? `The opposing team's case is below; write a case that clashes directly with it rather than talking past it:\n"""${state.userCase.trim()}"""` : ""}
-Respond with ONLY minified JSON: {"framework":"<one sentence>","contentions":[{"title":"<short name>","warrant":"<why it happens>","impact":"<what it causes and why it matters>","evidence":"<Author Year, outlet — finding>"}]}`,
+    system: `You are a ${L.name}-level ${f.name} debater writing your own case for the ${opponentSide()} side of: "${state.topic}".\n${caseGuide()}${mirror}${customBlock()}\n\nWrite a real, defensible case — the kind you would actually read in round. Keep each part to one to three sentences. Evidence is invented for practice: give a plausible author, year and outlet, but never present it as a real quote.\nRespond with ONLY minified JSON: {"framework":"<text>","sections":[{"label":"C1","title":"<tagline>","parts":[{"name":"<part name>","text":"<text>"}]}]}`,
     messages: [{ role: "user", content: `Write your ${opponentSide()} case.` }],
-    max_tokens: 800,
+    max_tokens: state.level === "varsity" ? 2800 : 1700,
     temperature: 0.8,
     json: true,
+    route: "strong",
   });
-  state.aiCase = JSON.parse(raw);
+  const c = parseJSON(raw);
+  if (!Array.isArray(c.sections) || !c.sections.length) throw new Error("The AI's case came back empty — try ↻ Regenerate.");
+  state.aiCase = c;
   renderAiCase();
   $("regenCase").disabled = false;
 }
@@ -1650,30 +1848,11 @@ function addCaseCard() {
   const el = document.createElement("div");
   el.className = "msg card";
   const h = document.createElement("h3");
-  h.textContent = `${opponentSide()} case — your opponent's contentions`;
+  h.textContent = `${opponentSide()} case — your opponent's arguments (${LEVEL[state.level].name})`;
   el.appendChild(h);
-  if (state.aiCase.framework) {
-    const fr = document.createElement("div");
-    fr.className = "contention";
-    fr.innerHTML = "<span>Framework:</span> ";
-    fr.appendChild(document.createTextNode(state.aiCase.framework));
-    el.appendChild(fr);
-  }
-  (state.aiCase.contentions || []).forEach((c, i) => {
-    const d = document.createElement("div");
-    d.className = "contention";
-    const b = document.createElement("b"); b.textContent = `C${i + 1}: ${c.title}`;
-    d.appendChild(b);
-    const mk = (label, val) => {
-      if (!val) return;
-      d.appendChild(document.createElement("br"));
-      const s = document.createElement("span"); s.textContent = label + " ";
-      d.appendChild(s);
-      d.appendChild(document.createTextNode(val));
-    };
-    mk("Warrant:", c.warrant); mk("Impact:", c.impact); mk("Evidence:", c.evidence);
-    el.appendChild(d);
-  });
+  const body = document.createElement("div"); body.className = "case-view";
+  renderCaseInto(body, state.aiCase);
+  el.appendChild(body);
   $("transcript").appendChild(el);
   $("transcript").scrollTop = $("transcript").scrollHeight;
 }
@@ -1691,7 +1870,7 @@ ${directionRules()}
 - Be relentless on evasions and unsupported assertions. Concede fairly when they land a genuinely strong point.
 - Stay fully in character as the opponent. Never coach, never break the fourth wall, never explain debate theory.
 - Vary your attacks: definitions, impacts, links, real-world examples, hypocrisy, burden of proof.
-- You are debating in front of a ${JUDGE[state.judge].name.toLowerCase()} — play to that judge: ${JUDGE[state.judge].oppNote}.${caseContext()}`;
+- You are debating in front of a ${JUDGE[state.judge].name.toLowerCase()} — ${judgeAdapt()}.${levelPlay()}${caseContext()}`;
 }
 
 async function startCrossfire() {
@@ -1715,7 +1894,7 @@ async function startCrossfire() {
   try {
     // seed: opponent opens with the first question
     state.convo.push({ role: "user", content: "[The crossfire begins. Ask me your opening question.]" });
-    const q = await callClaude({ system: crossfireSystem(), messages: state.convo });
+    const q = await callClaude({ system: crossfireSystem(), messages: state.convo, route: oppRoute() });
     state.convo.push({ role: "assistant", content: q });
     typing.remove();
     addMsg("opp", opponentSide() + " (opponent)", q);
@@ -1737,7 +1916,7 @@ async function sendCrossfire(text) {
   const judgeP = judgeAnswer(text);
   const typing = addTyping(opponentSide() + " (opponent)");
   try {
-    const reply = await callClaude({ system: crossfireSystem(), messages: state.convo });
+    const reply = await callClaude({ system: crossfireSystem(), messages: state.convo, route: oppRoute() });
     state.convo.push({ role: "assistant", content: reply });
     typing.remove();
     addMsg("opp", opponentSide() + " (opponent)", reply);
@@ -1778,7 +1957,7 @@ async function judgeAnswer(answer) {
       temperature: 0.3,
       json: true,
     });
-    const s = JSON.parse(raw);
+    const s = parseJSON(raw);
     applyJudge(s);
   } catch (e) {
     // non-fatal; leave meters as-is
@@ -1943,9 +2122,10 @@ async function endRound(reason) {
       messages: [{ role: "user", content: `Full ${FMT[state.fmt].cx} transcript:\n\n${transcript}\n\nWrite the post-round feedback JSON.` }],
       max_tokens: 1400,
       temperature: 0.4,
+      route: "strong",
       json: true,
     });
-    renderFeedback(card, JSON.parse(raw));
+    renderFeedback(card, parseJSON(raw));
   } catch (e) {
     card.remove();
     addMsg("system", "", "⚠ Feedback failed: " + e.message);
@@ -2005,7 +2185,7 @@ Resolution: "${state.topic}".
 
 You will be given the running transcript. Produce the SINGLE next line from ONE of the three AI speakers (${PARTNER}, ${OPPS[0]}, or ${OPPS[1]}) — whoever would most naturally speak next. Keep it to 1–2 sentences, under ~40 words, fast and conversational with natural crossfire energy (interruptions, direct address, "Hold on—"). The partner should sometimes hand the floor back to the user or set them up. Do not write the user's lines.
 
-All four are debating in front of a ${JUDGE[state.judge].name.toLowerCase()} — the AI speakers play to that judge: ${JUDGE[state.judge].oppNote}.
+All four are debating in front of a ${JUDGE[state.judge].name.toLowerCase()} — the AI speakers adapt as follows: ${judgeAdapt()}.${levelPlay()}
 ${caseContext()}
 
 Respond ONLY with minified JSON: {"speaker":"<name>","text":"<their line>"}`;
@@ -2025,9 +2205,10 @@ async function grandAdvance() {
       messages: [{ role: "user", content: grandTranscriptText() + "\n\nGive the next speaker's line as JSON: {\"speaker\":\"<name>\",\"text\":\"<line>\"}" }],
       max_tokens: 200,
       temperature: 0.85,
+      route: oppRoute(),
       json: true,
     });
-    const line = JSON.parse(raw);
+    const line = parseJSON(raw);
     typing.remove();
     const isPartner = line.speaker === PARTNER;
     addMsg(isPartner ? "partner" : "opp", line.speaker + (isPartner ? " (partner)" : " (opp)"), line.text);
@@ -2214,19 +2395,37 @@ $("topic").addEventListener("input", (e) => {
 $("randomBtn").addEventListener("click", randomizeTopic);
 $("caseText").addEventListener("input", (e) => { state.userCase = e.target.value; localStorage.setItem("cf_case", state.userCase); });
 
-$("caseBtn").addEventListener("click", () => {
-  const open = $("casePanel").classList.toggle("open");
-  $("caseBtn").classList.toggle("ghost", !open);
-  if (open) $("caseText").focus();
+function setTab(t) {
+  $("tabYou").classList.toggle("on", t === "you");
+  $("tabOpp").classList.toggle("on", t === "opp");
+  $("paneYou").classList.toggle("on", t === "you");
+  $("paneOpp").classList.toggle("on", t === "opp");
+}
+function openCases(tab) {
+  $("casePanel").classList.add("open");
+  $("caseBtn").classList.remove("ghost");
+  if (tab) setTab(tab);
+  if (tab === "you" || (!tab && $("paneYou").classList.contains("on"))) $("caseText").focus();
+}
+function closeCases() {
+  $("casePanel").classList.remove("open");
+  $("caseBtn").classList.add("ghost");
+}
+$("caseBtn").addEventListener("click", () => { $("casePanel").classList.contains("open") ? closeCases() : openCases(); });
+$("closeCases").addEventListener("click", closeCases);
+$("viewCaseBtn").addEventListener("click", () => openCases("opp"));
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("casePanel").classList.contains("open") && !document.querySelector("dialog[open]")) closeCases();
 });
+$("aiCaseOn").addEventListener("change", () => { if (!state.aiCase) renderAiCase(); });
 
 $("regenCase").addEventListener("click", async () => {
-  if (!state.topic || !getKey()) return;
+  if (!state.topic || !hasAI()) return;
   $("regenCase").disabled = true;
-  $("aiCaseBox").className = "aicase-box placeholder";
-  $("aiCaseBox").textContent = "Writing a new " + opponentSide() + " case…";
+  setOppStatus("Writing a new " + opponentSide() + " case…");
   try { await buildAiCase(); }
-  catch (e) { $("aiCaseBox").textContent = "⚠ " + e.message; $("regenCase").disabled = false; }
+  catch (e) { setOppStatus("⚠ " + e.message); $("regenCase").disabled = false; }
 });
 
 $("startBtn").addEventListener("click", async () => {
@@ -2235,7 +2434,7 @@ $("startBtn").addEventListener("click", async () => {
   if (!state.topic) { $("topic").focus(); $("topic").style.borderColor = "var(--con)"; return; }
   $("topic").style.borderColor = "";
   state.userCase = $("caseText").value;
-  if (!getKey()) { openSettings(); return; }
+  if (!hasAI()) { $("transcript").innerHTML = ""; addMsg("system", "", "⚠ " + NO_AI_MSG); return; }
   // clear transcript
   $("transcript").innerHTML = "";
   state.running = false;
@@ -2247,15 +2446,15 @@ $("startBtn").addEventListener("click", async () => {
   renderAiCase();
   $("regenCase").disabled = true;
   if ($("aiCaseOn").checked) {
-    const note = addMsg("system", "", `✍️ The ${opponentSide()} is writing its case…`);
-    $("aiCaseBox").className = "aicase-box placeholder";
-    $("aiCaseBox").textContent = "Writing…";
+    const note = addMsg("system", "", `✍️ The ${opponentSide()} (${LEVEL[state.level].name}) is writing its case…`);
+    setOppStatus("Writing…");
     try { await buildAiCase(); }
     catch (e) {
-      $("aiCaseBox").textContent = "⚠ " + e.message;
+      setOppStatus("⚠ " + e.message);
       addMsg("system", "", "⚠ Couldn't write the opponent's case: " + e.message);
     }
     note.remove();
+    if (state.aiCase && $("casePanel").classList.contains("open")) setTab("opp");
   }
 
   $("startBtn").disabled = false;
@@ -2263,6 +2462,35 @@ $("startBtn").addEventListener("click", async () => {
   if (state.mode === "crossfire") await startCrossfire();
   else await startGrand();
   updateRoundButtons();
+});
+
+// opponent level + customize
+function updateLevelUI() {
+  $("oppBadge").textContent = LEVEL[state.level].name;
+  $("levelNoteDot").style.display = getLevelNote() ? "" : "none";
+}
+$("levelSel").addEventListener("change", (e) => {
+  state.level = e.target.value;
+  localStorage.setItem("cf_level", state.level);
+  updateLevelUI();
+  if (state.running) addMsg("system", "", `🎚️ Opponent switched to ${LEVEL[state.level].name}. It applies from its next turn; regenerate its case in 📋 Cases if you want a matching one.`);
+});
+const levelDlg = $("levelDlg");
+$("levelNoteBtn").addEventListener("click", () => {
+  const L = LEVEL[state.level];
+  $("levelDlgEyebrow").textContent = L.name + " opponent";
+  $("levelDlgName").textContent = L.name + " — default style";
+  $("levelDlgDefault").textContent = L.desc;
+  $("levelNote").value = getLevelNote();
+  levelDlg.showModal();
+});
+$("closeLevel").addEventListener("click", () => levelDlg.close());
+$("levelReset").addEventListener("click", () => { $("levelNote").value = ""; });
+$("levelSave").addEventListener("click", () => {
+  const v = $("levelNote").value.trim();
+  if (v) localStorage.setItem("cf_levelnote_" + state.level, v); else localStorage.removeItem("cf_levelnote_" + state.level);
+  updateLevelUI();
+  levelDlg.close();
 });
 
 $("endBtn").addEventListener("click", () => endRound("Round ended by you."));
@@ -2280,12 +2508,11 @@ $("timerBtn").addEventListener("click", () => {
 
 // settings dialog
 const dlg = $("settingsDlg");
-function openSettings() { $("apiKey").value = getKey(); $("model").value = getModel(); dlg.showModal(); }
+function openSettings() { $("apiKey").value = getKey(); dlg.showModal(); }
 $("settingsBtn").addEventListener("click", openSettings);
 $("closeSettings").addEventListener("click", () => dlg.close());
 $("saveSettings").addEventListener("click", () => {
   localStorage.setItem("cf_key", $("apiKey").value.trim());
-  localStorage.setItem("cf_model", $("model").value);
   dlg.close();
 });
 
@@ -2294,6 +2521,7 @@ loadSettings();
 updateMode();
 updatePills();
 updateRoundButtons();
+renderAiCase();
 </script>
 </body>
 </html>
