@@ -22,3 +22,20 @@ near the top of the `<script>` in `../index.html`. Edit `ALLOWED_ORIGINS` in
 
 Free limits are shared by all users, and the Origin check is not real authentication,
 so keep an eye on usage. Add `ANTHROPIC_API_KEY` later for Claude on the strong route.
+
+## Access control (Turnstile + sessions + quotas)
+Visitors pass a Cloudflare Turnstile check once; the Worker then issues a 3-hour signed
+session token. `/chat` needs that token. Limits (Durable Object): 250 AI calls per session,
+4000 per day site-wide, 100 new sessions per IP (/64 for IPv6) per day. Change them with
+`SESSION_CAP`, `DAILY_CAP`, `IP_SESSIONS` in `wrangler.toml` [vars]. Every prompt is also
+prefixed with a debate-only rule, and response sizes are capped per route.
+
+One-time setup:
+1. Cloudflare dashboard → **Turnstile** → Add widget. Hostname: your site
+   (e.g. `neildipankar-ship-it.github.io`). Copy the **Site Key** into `TURNSTILE_SITEKEY`
+   in `../index.html`, and run `npx.cmd wrangler secret put TURNSTILE_SECRET` with the **Secret Key**.
+2. `npx.cmd wrangler deploy`, then publish the page.
+
+Local testing: put `TURNSTILE_SECRET=1x0000000000000000000000000000000AA` and
+`ALLOWED_ORIGINS=http://localhost:8000` in `worker/.dev.vars` (gitignored) and use the test site key
+`1x00000000000000000000AA` in the page.

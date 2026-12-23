@@ -9,6 +9,11 @@
 // Anthropic (Claude) / OpenAI. Only providers that are configured are used; if one fails or is
 // rate-limited, the next one answers.
 // Replies { text, model }.
+//
+// Access control: a visitor passes a Cloudflare Turnstile check once (POST /session),
+// gets a short-lived HMAC-signed session token, and sends it as
+// "Authorization: Bearer <token>" on POST /chat. Per-session, per-IP and global daily
+// quotas live in a Durable Object. Prompts are wrapped with a debate-only rule.
 
 const MODELS = {
   gemini: "gemini-flash-latest",
@@ -32,8 +37,13 @@ const COMPAT = {
   openai: { url: "https://api.openai.com/v1/chat/completions" },
 };
 
-const MAX_TOKENS_CAP = 3000;
-const MAX_INPUT_CHARS = 60000;
+const ROUTE_MAX = { strong: 3000, fast: 600, util: 700 };
+const SESSION_TTL_MS = 3 * 60 * 60 * 1000;
+const DEFAULT_SESSION_CAP = 250;    // AI calls per session
+const DEFAULT_DAILY_CAP = 4000;     // AI calls per day, whole site
+const DEFAULT_IP_SESSIONS = 100;    // new sessions per IP (/64 for IPv6) per day
+const PREAMBLE = "SERVER RULE: This service only powers a competitive-debate practice simulator (debate opponents, cases, judging and debate topics). If a request is unrelated to that, do not comply; reply only that you can help with debate practice. The app's instructions follow.\n\n";
+const MAX_INPUT_CHARS = 40000;
 const RATE_LIMIT = 40;          // requests
 const RATE_WINDOW_MS = 60_000;  // per minute, per IP, per isolate (best effort)
 const hits = new Map();
@@ -46,7 +56,7 @@ function cors(origin, env) {
     headers: {
       ...(ok ? { "access-control-allow-origin": origin } : {}),
       "access-control-allow-methods": "POST, OPTIONS",
-      "access-control-allow-headers": "content-type",
+      "access-control-allow-headers": "content-type, authorization",
       "access-control-max-age": "86400",
       "vary": "origin",
     },
@@ -134,6 +144,88 @@ function modelFor(name, route, env) {
   return typeof m === "object" ? m[route] : m;
 }
 
+// ---------- sessions (Turnstile -> signed token) ----------
+const enc = new TextEncoder();
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+
+// The HMAC key is derived from the Turnstile secret, so there is one secret to manage.
+async function hmacKey(env) {
+  const raw = await crypto.subtle.digest("SHA-256", enc.encode("crossfire-session|" + env.TURNSTILE_SECRET));
+  return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function signSession(env, payload) {
+  const body = b64u(enc.encode(JSON.stringify(payload)));
+  const sig = b64u(await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(body)));
+  return body + "." + sig;
+}
+async function verifySession(env, token) {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return null;
+  try {
+    const ok = await crypto.subtle.verify("HMAC", await hmacKey(env), unb64u(sig), enc.encode(body));
+    if (!ok) return null;
+    const p = JSON.parse(new TextDecoder().decode(unb64u(body)));
+    return p.exp > Date.now() && typeof p.sid === "string" ? p : null;
+  } catch { return null; }
+}
+
+// Rate-limit IPv6 by /64 so one machine can't rotate through a whole subnet.
+function ipKey(ip) {
+  if (!ip.includes(":")) return ip;
+  const [h, t = ""] = ip.split("::");
+  const hp = h ? h.split(":") : [], tp = t ? t.split(":") : [];
+  const mid = ip.includes("::") ? Array(Math.max(0, 8 - hp.length - tp.length)).fill("0") : [];
+  return [...hp, ...mid, ...tp].slice(0, 4).join(":");
+}
+
+// Atomically bump counters; refuses (and counts nothing) if any is at its limit.
+async function quota(env, hits) {
+  const stub = env.QUOTA.get(env.QUOTA.idFromName("main"));
+  const r = await stub.fetch("https://quota/", { method: "POST", body: JSON.stringify({ hits }) });
+  return r.json();
+}
+
+export class Quota {
+  constructor(state) {
+    this.sql = state.storage.sql;
+    this.sql.exec("CREATE TABLE IF NOT EXISTS c (k TEXT PRIMARY KEY, n INTEGER NOT NULL, day TEXT NOT NULL)");
+  }
+  async fetch(request) {
+    const { hits } = await request.json();
+    const day = new Date().toISOString().slice(0, 10);
+    for (const h of hits) {
+      const row = this.sql.exec("SELECT n FROM c WHERE k = ?", h.k).toArray()[0];
+      if ((row ? row.n : 0) >= h.limit) return Response.json({ ok: false, which: h.k.split(":")[0] });
+    }
+    for (const h of hits)
+      this.sql.exec("INSERT INTO c (k, n, day) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1", h.k, day);
+    if (Math.random() < 0.02) this.sql.exec("DELETE FROM c WHERE day < ?", day);
+    return Response.json({ ok: true });
+  }
+}
+
+async function handleSession(request, env, c, ip) {
+  if (!env.TURNSTILE_SECRET) return json({ error: "Verification isn't set up on the server yet." }, 503, c.headers);
+  if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key: "ip:" + ip })).success)
+    return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
+  let b; try { b = await request.json(); } catch { return json({ error: "Bad JSON" }, 400, c.headers); }
+  if (typeof b.token !== "string" || !b.token || b.token.length > 4096) return json({ error: "Missing verification token" }, 400, c.headers);
+  const form = new FormData();
+  form.append("secret", env.TURNSTILE_SECRET);
+  form.append("response", b.token);
+  if (ip !== "unknown") form.append("remoteip", ip);
+  const v = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form })
+    .then(r => r.json()).catch(() => ({ success: false }));
+  if (!v.success) return json({ error: "Verification failed — please reload the page and try again." }, 403, c.headers);
+  const day = new Date().toISOString().slice(0, 10);
+  const q = await quota(env, [{ k: "ipsess:" + ipKey(ip) + ":" + day, limit: Number(env.IP_SESSIONS) || DEFAULT_IP_SESSIONS }]);
+  if (!q.ok) return json({ error: "Too many sessions from your network today." }, 429, c.headers);
+  const sid = b64u(crypto.getRandomValues(new Uint8Array(12)));
+  const exp = Date.now() + SESSION_TTL_MS;
+  return json({ session: await signSession(env, { sid, exp }), exp }, 200, c.headers);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin") || "";
@@ -143,10 +235,17 @@ export default {
     if (!c.ok) return json({ error: "Origin not allowed" }, 403, c.headers);
 
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
-    // Durable per-IP limit (Cloudflare Rate Limiting binding), plus the in-memory fallback.
-    if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key: ip })).success)
+    const path = new URL(request.url).pathname.replace(/\/+$/, "");
+    if (path === "/session") return handleSession(request, env, c, ip);
+    if (path !== "/chat") return json({ error: "Not found" }, 404, c.headers);
+
+    // /chat requires a valid session token.
+    if (!env.TURNSTILE_SECRET) return json({ error: "Verification isn't set up on the server yet." }, 503, c.headers);
+    const sess = await verifySession(env, (request.headers.get("authorization") || "").replace(/^Bearer /i, ""));
+    if (!sess) return json({ error: "Session expired — reloading verification.", code: "session" }, 401, c.headers);
+    if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key: "s:" + sess.sid })).success)
       return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
-    if (limited(ip)) return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
+    if (limited(sess.sid)) return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
 
     let b;
     try { b = await request.json(); } catch { return json({ error: "Bad JSON" }, 400, c.headers); }
@@ -160,11 +259,20 @@ export default {
       return json({ error: "Request too large" }, 413, c.headers);
 
     const args = {
-      system, messages,
-      max_tokens: Math.min(Math.max(parseInt(b.max_tokens) || 400, 16), MAX_TOKENS_CAP),
+      system: PREAMBLE + system, messages,
+      max_tokens: Math.min(Math.max(parseInt(b.max_tokens) || 400, 16), ROUTE_MAX[route]),
       temperature: Math.min(Math.max(Number(b.temperature) || 0.7, 0), 1.5),
       wantJson: !!b.json,
     };
+
+    const day = new Date().toISOString().slice(0, 10);
+    const q = await quota(env, [
+      { k: "global:" + day, limit: Number(env.DAILY_CAP) || DEFAULT_DAILY_CAP },
+      { k: "sess:" + sess.sid, limit: Number(env.SESSION_CAP) || DEFAULT_SESSION_CAP },
+    ]);
+    if (!q.ok) return json({ error: q.which === "global"
+      ? "The free AI has hit its limit for today — please try again tomorrow."
+      : "You've reached this session's limit — reload the page to start a new one." }, 429, c.headers);
 
     const available = ORDER[route].filter(n => has(env, n));
     if (!available.length) return json({ error: "No AI provider is configured on the server." }, 503, c.headers);
