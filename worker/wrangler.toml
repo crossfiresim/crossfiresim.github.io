@@ -4,7 +4,7 @@ compatibility_date = "2025-01-01"
 
 [vars]
 # Comma-separated list of sites allowed to call this proxy.
-ALLOWED_ORIGINS = "https://neildipankar-ship-it.github.io"
+ALLOWED_ORIGINS = "https://crossfiresim.github.io, https://neildipankar-ship-it.github.io"
 # Optional model overrides (default models are set in worker.js):
 # GROQ_MODEL = "llama-3.3-70b-versatile"   (overrides all routes)
 # GEMINI_MODEL = "gemini-flash-latest"
