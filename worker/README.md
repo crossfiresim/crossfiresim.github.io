@@ -26,8 +26,8 @@ so keep an eye on usage. Add `ANTHROPIC_API_KEY` later for Claude on the strong 
 ## Access control (Turnstile + sessions + quotas)
 Visitors pass a Cloudflare Turnstile check once; the Worker then issues a 3-hour signed
 session token. `/chat` needs that token. Limits (Durable Object): 250 AI calls per session,
-4000 per day site-wide, 100 new sessions per IP (/64 for IPv6) per day. Change them with
-`SESSION_CAP`, `DAILY_CAP`, `IP_SESSIONS` in `wrangler.toml` [vars]. Every prompt is also
+4000 per day site-wide, 1000 calls and 40 new sessions per IP (/64 for IPv6) per day. Change them with
+`SESSION_CAP`, `DAILY_CAP`, `IP_CALLS`, `IP_SESSIONS` in `wrangler.toml` [vars]. Every prompt is also
 prefixed with a debate-only rule, and response sizes are capped per route.
 
 One-time setup:

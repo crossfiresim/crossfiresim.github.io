@@ -41,7 +41,8 @@ const ROUTE_MAX = { strong: 3000, fast: 600, util: 700 };
 const SESSION_TTL_MS = 3 * 60 * 60 * 1000;
 const DEFAULT_SESSION_CAP = 250;    // AI calls per session
 const DEFAULT_DAILY_CAP = 4000;     // AI calls per day, whole site
-const DEFAULT_IP_SESSIONS = 100;    // new sessions per IP (/64 for IPv6) per day
+const DEFAULT_IP_SESSIONS = 40;     // new sessions per IP (/64 for IPv6) per day
+const DEFAULT_IP_CALLS = 1000;      // AI calls per IP (/64 for IPv6) per day — a quarter of the site cap
 const PREAMBLE = "SERVER RULE: This service only powers a competitive-debate practice simulator (debate opponents, cases, judging and debate topics). If a request is unrelated to that, do not comply; reply only that you can help with debate practice. The app's instructions follow.\n\n";
 const MAX_INPUT_CHARS = 40000;
 const RATE_LIMIT = 40;          // requests
@@ -243,9 +244,14 @@ export default {
     if (!env.TURNSTILE_SECRET) return json({ error: "Verification isn't set up on the server yet." }, 503, c.headers);
     const sess = await verifySession(env, (request.headers.get("authorization") || "").replace(/^Bearer /i, ""));
     if (!sess) return json({ error: "Session expired — reloading verification.", code: "session" }, 401, c.headers);
-    if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key: "s:" + sess.sid })).success)
-      return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
-    if (limited(sess.sid)) return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
+    if (env.RATE_LIMITER) {
+      const [a, b2] = await Promise.all([
+        env.RATE_LIMITER.limit({ key: "s:" + sess.sid }),
+        env.RATE_LIMITER.limit({ key: "chat-ip:" + ipKey(ip) }),
+      ]);
+      if (!a.success || !b2.success) return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
+    }
+    if (limited(sess.sid) || limited("ip:" + ipKey(ip))) return json({ error: "Slow down a little — too many requests." }, 429, c.headers);
 
     let b;
     try { b = await request.json(); } catch { return json({ error: "Bad JSON" }, 400, c.headers); }
@@ -269,9 +275,12 @@ export default {
     const q = await quota(env, [
       { k: "global:" + day, limit: Number(env.DAILY_CAP) || DEFAULT_DAILY_CAP },
       { k: "sess:" + sess.sid, limit: Number(env.SESSION_CAP) || DEFAULT_SESSION_CAP },
+      { k: "ipcalls:" + ipKey(ip) + ":" + day, limit: Number(env.IP_CALLS) || DEFAULT_IP_CALLS },
     ]);
     if (!q.ok) return json({ error: q.which === "global"
       ? "The free AI has hit its limit for today — please try again tomorrow."
+      : q.which === "ipcalls"
+      ? "Your network has used a lot of the free AI today — please try again tomorrow."
       : "You've reached this session's limit — reload the page to start a new one." }, 429, c.headers);
 
     const available = ORDER[route].filter(n => has(env, n));
