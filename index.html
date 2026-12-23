@@ -1118,6 +1118,8 @@ Framework: cost-benefit analysis."></textarea>
   </div>
 </dialog>
 
+<div id="tsBox" style="position:fixed;right:14px;bottom:14px;z-index:60"></div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <script>
 "use strict";
 
@@ -1126,6 +1128,9 @@ const $ = (id) => document.getElementById(id);
 // Anthropic + OpenAI keys. No key ever lives in this file.
 // After deploying the Worker, paste its URL here (or set localStorage cf_worker).
 const WORKER_URL = "https://crossfire-ai.neil-debate.workers.dev";
+// Public Cloudflare Turnstile site key (not a secret). Visitors pass a quick bot check
+// once; the Worker then gives them a short-lived session for the built-in AI.
+const TURNSTILE_SITEKEY = "0x4AAAAAAG9k78zp1Pv9j9Rf";
 
 // ---------- state ----------
 const state = {
@@ -1503,6 +1508,51 @@ const NO_AI_MSG = "The built-in AI isn't connected yet — set WORKER_URL in ind
 // ---------- API ----------
 // route: "strong" (cases, Varsity opponent, feedback) · "fast" (Novice/JV, Grand
 // Cross) · "util" (scoring, topics). The Worker maps each route to a model.
+// ----- built-in AI session (Turnstile -> signed token from the Worker) -----
+let aiSession = null;        // { token, exp }
+let tsWidget = null, tsWaiter = null;
+
+function turnstileToken() {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    (function go() {
+      if (!window.turnstile) {
+        if (Date.now() - started > 15000) return reject(new Error("Couldn't load the verification check — disable ad blockers for this page and reload."));
+        return setTimeout(go, 150);
+      }
+      const timer = setTimeout(() => reject(new Error("Verification timed out — reload the page and try again.")), 30000);
+      tsWaiter = { resolve: (t) => { clearTimeout(timer); resolve(t); }, reject: (e) => { clearTimeout(timer); reject(e); } };
+      if (tsWidget === null) {
+        tsWidget = window.turnstile.render("#tsBox", {
+          sitekey: TURNSTILE_SITEKEY,
+          callback: (t) => tsWaiter && tsWaiter.resolve(t),
+          "error-callback": () => tsWaiter && tsWaiter.reject(new Error("Verification failed — reload the page and try again.")),
+        });
+      } else {
+        window.turnstile.reset(tsWidget);
+      }
+    })();
+  });
+}
+
+let sessionP = null;   // calls that start together (opponent + judge) share one verification
+function ensureSession(force) {
+  if (!force && aiSession && aiSession.exp - Date.now() > 60000) return Promise.resolve(aiSession.token);
+  if (!TURNSTILE_SITEKEY) return Promise.reject(new Error("Verification isn't configured on this site yet."));
+  if (sessionP) return sessionP;
+  sessionP = (async () => {
+    const token = await turnstileToken();
+    const res = await fetch(workerUrl() + "/session", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || ("Verification error " + res.status));
+    aiSession = { token: d.session, exp: d.exp };
+    return aiSession.token;
+  })().finally(() => { sessionP = null; });
+  return sessionP;
+}
+
 const CLAUDE_DIRECT = { strong: "claude-sonnet-5-5", fast: "claude-haiku-5-5", util: "claude-haiku-5-5" };
 
 async function callClaude({ system, messages, max_tokens = 400, json = false, temperature = 0.7, route = "util" }) {
@@ -1523,11 +1573,13 @@ async function callClaude({ system, messages, max_tokens = 400, json = false, te
         }),
       });
     } else if (workerUrl()) {
-      res = await fetch(workerUrl(), {
+      const post = async (force) => fetch(workerUrl() + "/chat", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "authorization": "Bearer " + await ensureSession(force) },
         body: JSON.stringify({ route, system, messages, max_tokens, temperature, json }),
       });
+      res = await post(false);
+      if (res.status === 401) { aiSession = null; res = await post(true); }   // expired: re-verify once
     } else {
       throw new Error(NO_AI_MSG);
     }
